@@ -5,6 +5,7 @@
 #include <mutex>
 #include <string>
 #include <vector>
+#include <stdexcept>
 
 #include "prometheus/collectable.h"
 #include "prometheus/family.h"
