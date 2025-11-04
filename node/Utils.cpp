@@ -37,6 +37,10 @@
 #include <wincrypt.h>
 #endif
 
+#ifdef __PSVITA__
+#include <psp2/kernel/rng.h>
+#endif
+
 #include "Mutex.hpp"
 #include "Salsa20.hpp"
 #include "Utils.hpp"
@@ -273,7 +277,33 @@ void Utils::getSecureRandom(void* buf, unsigned int bytes)
 		((uint8_t*)buf)[i] = randomBuf[randomPtr++];
 	}
 
-#else	// not __WINDOWS__
+#elif defined(__PSVITA__)
+
+	/* PSVita: use sceKernelGetRandomNumber from psp2/kernel/rng.h
+	 * sceKernelGetRandomNumber has a MAXIMUM of 64 bytes per call.
+	 * We fill randomBuf (65536 bytes) in 64-byte chunks. */
+	static uint8_t tempBuf[64];
+	
+	for (unsigned int i = 0; i < bytes; ++i) {
+		if (randomPtr >= sizeof(randomBuf)) {
+			/* Fill randomBuf in 64-byte chunks */
+			for (unsigned int j = 0; j < sizeof(randomBuf); j += 64) {
+				int ret = sceKernelGetRandomNumber(tempBuf, 64);
+				if (ret != 0) {
+					fprintf(stderr, "FATAL ERROR: Utils::getSecureRandom() sceKernelGetRandomNumber failed with code %d\n", ret);
+					exit(1);
+					return;
+				}
+				memcpy(randomBuf + j, tempBuf, 64);
+			}
+			randomPtr = 0;
+			s20.crypt12(randomBuf, randomBuf, sizeof(randomBuf));
+			s20.init(randomBuf, randomBuf);
+		}
+		((uint8_t*)buf)[i] = randomBuf[randomPtr++];
+	}
+
+#else	// not __WINDOWS__, not __PSVITA__
 
 	static int devURandomFd = -1;
 
