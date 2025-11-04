@@ -86,6 +86,12 @@
 #endif
 #endif
 
+#ifdef __PSVITA__
+#ifndef __UNIX_LIKE__
+#define __UNIX_LIKE__
+#endif
+#endif
+
 #if defined(_WIN32) || defined(_WIN64)
 #ifdef ZT_SSO_SUPPORTED
 #define ZT_SSO_ENABLED 1
@@ -173,7 +179,13 @@
 #endif
 
 #ifndef __BYTE_ORDER
+#ifdef __PSVITA__
+#define __BYTE_ORDER __ORDER_LITTLE_ENDIAN__
+#define __ORDER_LITTLE_ENDIAN__ 1234
+#define __ORDER_BIG_ENDIAN__ 4321
+#else
 #include <endian.h>
+#endif
 #endif
 
 #if (defined(__GNUC__) && (__GNUC__ >= 3)) || (defined(__INTEL_COMPILER) && (__INTEL_COMPILER >= 800)) || defined(__clang__)

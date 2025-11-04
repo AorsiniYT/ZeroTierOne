@@ -333,6 +333,9 @@ class Utils {
 	{
 #ifdef __WINDOWS__
 		return strtok_s(str, delim, saveptr);
+#elif defined(__PSVITA__)
+		/* PSVita doesn't have strtok_r, use simple strtok */
+		return strtok(str, delim);
 #else
 		return strtok_r(str, delim, saveptr);
 #endif

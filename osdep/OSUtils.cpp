@@ -24,7 +24,9 @@
 #include <sys/socket.h>
 #include <sys/stat.h>
 #include <sys/types.h>
+#ifndef __PSVITA__
 #include <sys/uio.h>
+#endif
 #include <unistd.h>
 #endif
 
@@ -115,6 +117,20 @@ std::vector<std::string> OSUtils::listDirectory(const char* path, bool includeDi
 		FindClose(hFind);
 	}
 #else
+#ifdef __PSVITA__
+	// PSVita - use simple readdir without thread-safety
+	struct dirent* dptr;
+	DIR* d = opendir(path);
+	if (! d)
+		return r;
+	while ((dptr = readdir(d)) != NULL) {
+		if ((strcmp(dptr->d_name, ".")) && (strcmp(dptr->d_name, ".."))) {
+			r.push_back(std::string(dptr->d_name));
+		}
+	}
+	closedir(d);
+#else
+	// Linux/Unix - use thread-safe readdir_r
 	struct dirent de;
 	struct dirent* dptr;
 	DIR* d = opendir(path);
@@ -132,6 +148,7 @@ std::vector<std::string> OSUtils::listDirectory(const char* path, bool includeDi
 			break;
 	}
 	closedir(d);
+#endif
 #endif
 
 	return r;
@@ -165,6 +182,31 @@ long OSUtils::cleanDirectory(const char* path, const int64_t olderThan)
 		FindClose(hFind);
 	}
 #else
+#ifdef __PSVITA__
+	// PSVita - use simple readdir without thread-safety
+	struct dirent* dptr;
+	struct stat st;
+	char tmp[4096];
+	DIR* d = opendir(path);
+	if (! d)
+		return -1;
+	while ((dptr = readdir(d)) != NULL) {
+		if ((strcmp(dptr->d_name, ".")) && (strcmp(dptr->d_name, ".."))) {
+			ztsnprintf(tmp, sizeof(tmp), "%s/%s", path, dptr->d_name);
+			if (stat(tmp, &st) == 0) {
+				if (S_ISREG(st.st_mode)) {
+					int64_t mt = (int64_t)(st.st_mtime);
+					if ((mt > 0) && ((mt * 1000) < olderThan)) {
+						if (unlink(tmp) == 0)
+							++cleaned;
+					}
+				}
+			}
+		}
+	}
+	closedir(d);
+#else
+	// Linux/Unix - use thread-safe readdir_r
 	struct dirent de;
 	struct dirent* dptr;
 	struct stat st;
@@ -193,6 +235,7 @@ long OSUtils::cleanDirectory(const char* path, const int64_t olderThan)
 	}
 	closedir(d);
 #endif
+#endif
 
 	return cleaned;
 }
@@ -219,6 +262,27 @@ bool OSUtils::rmDashRf(const char* path)
 	}
 	return (RemoveDirectoryA(path) != FALSE);
 #else
+#ifdef __PSVITA__
+	// PSVita - use simple readdir without thread-safety
+	struct dirent* dptr;
+	DIR* d = opendir(path);
+	if (! d)
+		return true;
+	while ((dptr = readdir(d)) != NULL) {
+		if ((strcmp(dptr->d_name, ".") != 0) && (strcmp(dptr->d_name, "..") != 0) && (strlen(dptr->d_name) > 0)) {
+			std::string p(path);
+			p.push_back(ZT_PATH_SEPARATOR);
+			p.append(dptr->d_name);
+			if (unlink(p.c_str()) != 0) {	// unlink first will remove symlinks instead of recursing them
+				if (! rmDashRf(p.c_str()))
+					return false;
+			}
+		}
+	}
+	closedir(d);
+	return (rmdir(path) == 0);
+#else
+	// Linux/Unix - use thread-safe readdir_r
 	struct dirent de;
 	struct dirent* dptr;
 	DIR* d = opendir(path);
@@ -242,6 +306,7 @@ bool OSUtils::rmDashRf(const char* path)
 	}
 	closedir(d);
 	return (rmdir(path) == 0);
+#endif
 #endif
 }
 

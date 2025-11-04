@@ -21,7 +21,9 @@
 #include <fcntl.h>
 #include <sys/stat.h>
 #include <sys/types.h>
+#ifndef __PSVITA__
 #include <sys/uio.h>
+#endif
 #include <unistd.h>
 #ifdef ZT_ARCH_ARM_HAS_NEON
 #ifdef __LINUX__
@@ -50,8 +52,10 @@
 #ifdef ZT_ARCH_ARM_HAS_NEON
 
 #ifdef __LINUX__
+#ifndef __PSVITA__
 #include <asm/hwcap.h>
 #include <sys/auxv.h>
+#endif
 #endif
 
 #if defined(__FreeBSD__)
@@ -91,6 +95,7 @@ const uint64_t Utils::ZERO256[4] = { 0ULL, 0ULL, 0ULL, 0ULL };
 const char Utils::HEXCHARS[16] = { '0', '1', '2', '3', '4', '5', '6', '7', '8', '9', 'a', 'b', 'c', 'd', 'e', 'f' };
 
 #ifdef ZT_ARCH_ARM_HAS_NEON
+#ifndef __PSVITA__
 Utils::ARMCapabilities::ARMCapabilities() noexcept
 {
 #ifdef __APPLE__
@@ -128,6 +133,15 @@ Utils::ARMCapabilities::ARMCapabilities() noexcept
 }
 
 const Utils::ARMCapabilities Utils::ARMCAP;
+#else	 // __PSVITA__
+// PSVita stub - no CPU feature detection available
+Utils::ARMCapabilities::ARMCapabilities() noexcept
+	: aes(false), crc32(false), pmull(false), sha1(false), sha2(false)
+{
+}
+
+const Utils::ARMCapabilities Utils::ARMCAP;
+#endif	 // __PSVITA__
 #endif
 
 #ifdef ZT_ARCH_X64

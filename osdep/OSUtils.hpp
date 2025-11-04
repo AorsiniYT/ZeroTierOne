@@ -34,6 +34,9 @@
 #ifdef __LINUX__
 #include <sys/syscall.h>
 #endif
+#ifdef __PSVITA__
+#include <psp2/io/stat.h>
+#endif
 #endif
 
 #ifndef OMIT_JSON_SUPPORT
@@ -116,6 +119,15 @@ class OSUtils {
 		if (::PathIsDirectoryA(path))
 			return true;
 		return (::CreateDirectoryA(path, NULL) == TRUE);
+#elif defined(__PSVITA__)
+	/* PSVita: check if path exists first via sceIoGetstat, then try to create if not. */
+	SceIoStat st;
+	if (sceIoGetstat(path, &st) == 0) {
+		/* Already exists */
+		return true;
+	}
+	int ret = sceIoMkdir(path, 0777);
+	return (ret == 0);
 #else
 		if (::mkdir(path, 0755) != 0)
 			return (errno == EEXIST);

@@ -16,6 +16,10 @@
 #include <stdlib.h>
 #include <string.h>
 
+#ifdef __PSVITA__
+#include <socket_psvita.h>
+#endif
+
 #ifdef __WINDOWS__
 #include <iphlpapi.h>
 #include <netioapi.h>
@@ -23,7 +27,9 @@
 #include <windows.h>
 #include <winsock2.h>
 #else
+#ifndef __PSVITA__
 #include <ifaddrs.h>
+#endif
 #include <sys/socket.h>
 #include <sys/types.h>
 #include <sys/wait.h>
@@ -334,7 +340,7 @@ class Binder {
 			//
 			(void)gotViaProc;
 
-#if ! defined(__ANDROID__)	 // getifaddrs() freeifaddrs() not available on Android
+#if ! defined(__ANDROID__) && ! defined(__PSVITA__)	 // getifaddrs() freeifaddrs() not available on Android or PSVita
 			if (! gotViaProc) {
 				struct ifaddrs* ifatbl = (struct ifaddrs*)0;
 				struct ifaddrs* ifa;

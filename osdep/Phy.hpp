@@ -43,7 +43,9 @@
 #include <sys/socket.h>
 #include <sys/time.h>
 #include <sys/types.h>
+#ifndef __PSVITA__
 #include <sys/un.h>
+#endif
 #include <unistd.h>
 
 #if defined(__linux__) || defined(linux) || defined(__LINUX__) || defined(__linux)
