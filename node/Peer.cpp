@@ -21,6 +21,10 @@
 #include "Trace.hpp"
 #include "Utils.hpp"
 
+#ifdef __PSVITA__
+#include "../../../src/debug.h"
+#endif
+
 namespace ZeroTier {
 
 static unsigned char s_freeRandomByteCounter = 0;
@@ -458,14 +462,29 @@ void Peer::sendHELLO(void* tPtr, const int64_t localSocket, const InetAddress& a
 
 	Metrics::pkt_hello_out++;
 
+#ifdef __PSVITA__
+	char peeraddr_buf[16], selfaddr_buf[16], addr_buf[64];
+	vita_debug_log("[Peer::sendHELLO] Enviando HELLO a peer %s desde %s (paquete %u bytes)", 
+		_id.address().toString(peeraddr_buf), RR->identity.address().toString(selfaddr_buf), outp.size());
+#endif
+
 	if (atAddress) {
 		outp.armor(_key, false, RR->node->encryptedHelloEnabled(), nullptr, _id);
 		RR->node->expectReplyTo(outp.packetId());
 		RR->node->putPacket(tPtr, RR->node->lowBandwidthModeEnabled() ? localSocket : -1, atAddress, outp.data(), outp.size());
+
+#ifdef __PSVITA__
+		char addr_buf2[64];
+		vita_log_connectivity("HELLO_SENT", atAddress.toString(addr_buf2));
+#endif
 	}
 	else {
 		RR->node->expectReplyTo(outp.packetId());
 		RR->sw->send(tPtr, outp, true, 0, ZT_QOS_NO_FLOW);
+
+#ifdef __PSVITA__
+		vita_log_connectivity("HELLO_SENT_MULTIPATH", "via Switch");
+#endif
 	}
 }
 

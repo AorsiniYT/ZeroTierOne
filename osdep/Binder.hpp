@@ -429,6 +429,11 @@ class Binder {
 			}
 		}
 
+#ifdef __PSVITA__
+		// Para PSVita, asegurar que siempre haya un binding en puerto 9993 para recibir respuestas
+		localIfAddrs.insert(std::pair<InetAddress, std::string>(InetAddress((uint32_t)0, 9993), std::string()));
+#endif
+
 		const unsigned int oldBindingCount = _bindingCount;
 		_bindingCount = 0;
 

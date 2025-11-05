@@ -180,11 +180,24 @@
 
 #ifndef __BYTE_ORDER
 #ifdef __PSVITA__
-#define __BYTE_ORDER __ORDER_LITTLE_ENDIAN__
+#ifndef __ORDER_LITTLE_ENDIAN__
 #define __ORDER_LITTLE_ENDIAN__ 1234
+#endif
+#ifndef __ORDER_BIG_ENDIAN__
 #define __ORDER_BIG_ENDIAN__ 4321
+#endif
+#define __BYTE_ORDER __ORDER_LITTLE_ENDIAN__
 #else
 #include <endian.h>
+#endif
+#endif
+
+#ifdef __PSVITA__
+#ifndef __LITTLE_ENDIAN
+#define __LITTLE_ENDIAN __ORDER_LITTLE_ENDIAN__
+#endif
+#ifndef __BIG_ENDIAN
+#define __BIG_ENDIAN __ORDER_BIG_ENDIAN__
 #endif
 #endif
 

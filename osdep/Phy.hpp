@@ -48,6 +48,12 @@
 #endif
 #include <unistd.h>
 
+#ifdef __PSVITA__
+/* PSVita socket wrappers - provide BSD socket compatibility layer */
+#include "../../socket-psvita/include/socket_psvita.h"
+#include "../../../src/debug.h"
+#endif
+
 #if defined(__linux__) || defined(linux) || defined(__LINUX__) || defined(__linux)
 #ifndef IPV6_DONTFRAG
 #define IPV6_DONTFRAG 62
@@ -335,12 +341,24 @@ template <typename HANDLER_PTR_TYPE> class Phy {
 	 */
 	inline PhySocket* udpBind(const struct sockaddr* localAddress, void* uptr = (void*)0, int bufferSize = 0)
 	{
+#ifdef __PSVITA__
+		vita_debug_log("[Phy::udpBind] INICIO - socket size before: %zu", _socks.size());
+#endif
 		if (_socks.size() >= ZT_PHY_MAX_SOCKETS)
 			return (PhySocket*)0;
 
+#ifdef __PSVITA__
+		ZT_PHY_SOCKFD_TYPE s = psvita_socket(localAddress->sa_family, SOCK_DGRAM, 0);
+		vita_debug_log("[Phy::udpBind] psvita_socket retorno fd=%d", s);
+#else
 		ZT_PHY_SOCKFD_TYPE s = ::socket(localAddress->sa_family, SOCK_DGRAM, 0);
-		if (! ZT_PHY_SOCKFD_VALID(s))
+#endif
+		if (! ZT_PHY_SOCKFD_VALID(s)) {
+#ifdef __PSVITA__
+			vita_debug_log("[Phy::udpBind] ERROR - socket invalido");
+#endif
 			return (PhySocket*)0;
+		}
 
 		if (bufferSize > 0) {
 			int bs = bufferSize;
@@ -388,7 +406,12 @@ template <typename HANDLER_PTR_TYPE> class Phy {
 				setsockopt(s, IPPROTO_IPV6, IPV6_DONTFRAG, &f, sizeof(f));
 #endif
 			}
+#ifdef __PSVITA__
+			// PSVita: Enable SO_REUSEADDR for faster port reuse after closing sockets
+			f = 1;
+#else
 			f = 0;
+#endif
 			setsockopt(s, SOL_SOCKET, SO_REUSEADDR, (void*)&f, sizeof(f));
 			f = 1;
 			setsockopt(s, SOL_SOCKET, SO_BROADCAST, (void*)&f, sizeof(f));
@@ -431,6 +454,9 @@ template <typename HANDLER_PTR_TYPE> class Phy {
 		}
 		catch (...) {
 			ZT_PHY_CLOSE_SOCKET(s);
+#ifdef __PSVITA__
+			vita_debug_log("[Phy::udpBind] EXCEPTION en push_back");
+#endif
 			return (PhySocket*)0;
 		}
 		PhySocketImpl& sws = _socks.back();
@@ -442,6 +468,10 @@ template <typename HANDLER_PTR_TYPE> class Phy {
 		sws.sock = s;
 		sws.uptr = uptr;
 
+#ifdef __PSVITA__
+		vita_debug_log("[Phy::udpBind] Socket agregado: fd=%d, type=%d, size now=%zu", s, sws.type, _socks.size());
+#endif
+
 #ifdef __UNIX_LIKE__
 		struct sockaddr_in* sin = (struct sockaddr_in*)localAddress;
 		sws.localPort = htons(sin->sin_port);
@@ -449,6 +479,9 @@ template <typename HANDLER_PTR_TYPE> class Phy {
 		memset(&(sws.saddr), 0, sizeof(struct sockaddr_storage));
 		memcpy(&(sws.saddr), localAddress, (localAddress->sa_family == AF_INET6) ? sizeof(struct sockaddr_in6) : sizeof(struct sockaddr_in));
 
+#ifdef __PSVITA__
+		vita_debug_log("[Phy::udpBind] EXITO - retornando socket");
+#endif
 		return (PhySocket*)&sws;
 	}
 
@@ -516,7 +549,11 @@ template <typename HANDLER_PTR_TYPE> class Phy {
 			return (PhySocket*)0;
 		strcpy(sun.sun_path, path);
 
+#ifdef __PSVITA__
+		ZT_PHY_SOCKFD_TYPE s = psvita_socket(PF_UNIX, SOCK_STREAM, 0);
+#else
 		ZT_PHY_SOCKFD_TYPE s = ::socket(PF_UNIX, SOCK_STREAM, 0);
+#endif
 		if (! ZT_PHY_SOCKFD_VALID(s))
 			return (PhySocket*)0;
 
@@ -566,7 +603,11 @@ template <typename HANDLER_PTR_TYPE> class Phy {
 		if (_socks.size() >= ZT_PHY_MAX_SOCKETS)
 			return (PhySocket*)0;
 
+#ifdef __PSVITA__
+		ZT_PHY_SOCKFD_TYPE s = psvita_socket(localAddress->sa_family, SOCK_STREAM, 0);
+#else
 		ZT_PHY_SOCKFD_TYPE s = ::socket(localAddress->sa_family, SOCK_STREAM, 0);
+#endif
 		if (! ZT_PHY_SOCKFD_VALID(s))
 			return (PhySocket*)0;
 
@@ -653,7 +694,11 @@ template <typename HANDLER_PTR_TYPE> class Phy {
 		if (_socks.size() >= ZT_PHY_MAX_SOCKETS)
 			return (PhySocket*)0;
 
+#ifdef __PSVITA__
+		ZT_PHY_SOCKFD_TYPE s = psvita_socket(remoteAddress->sa_family, SOCK_STREAM, 0);
+#else
 		ZT_PHY_SOCKFD_TYPE s = ::socket(remoteAddress->sa_family, SOCK_STREAM, 0);
+#endif
 		if (! ZT_PHY_SOCKFD_VALID(s)) {
 			connected = false;
 			return (PhySocket*)0;
@@ -932,9 +977,18 @@ template <typename HANDLER_PTR_TYPE> class Phy {
 
 		tv.tv_sec = (long)(timeout / 1000);
 		tv.tv_usec = (long)((timeout % 1000) * 1000);
-		if (::select((int)_nfds + 1, &rfds, &wfds, &efds, (timeout > 0) ? &tv : (struct timeval*)0) <= 0)
+		int select_result = ::select((int)_nfds + 1, &rfds, &wfds, &efds, (timeout > 0) ? &tv : (struct timeval*)0);
+#ifdef __PSVITA__
+		vita_debug_log("[Phy::poll] select() retorno: %d (nfds=%ld)", select_result, _nfds);
+#endif
+		if (select_result <= 0)
 			return;
 
+#ifdef __PSVITA__
+		// On PSVita, skip whack socket handling entirely - it causes hangs
+		// The socket list will be processed normally below
+		vita_debug_log("[Phy::poll] Skipping whack socket, proceeding to iteration");
+#else
 		if (FD_ISSET(_whackReceiveSocket, &rfds)) {
 			char tmp[16];
 #if defined(_WIN32) || defined(_WIN64)
@@ -943,6 +997,22 @@ template <typename HANDLER_PTR_TYPE> class Phy {
 			::read(_whackReceiveSocket, tmp, 16);
 #endif
 		}
+#endif
+
+#ifdef __PSVITA__
+		// Log which sockets are in our list and which are ready
+		vita_debug_log("[Phy::poll] Iterando sobre _socks list:");
+		{
+			int socket_count = 0;
+			for (typename std::list<PhySocketImpl>::iterator s(_socks.begin()); s != _socks.end(); ++s) {
+				socket_count++;
+				int is_readable = FD_ISSET(s->sock, &rfds) ? 1 : 0;
+				vita_debug_log("[Phy::poll] Socket #%d: fd=%d, type=%d, is_readable=%d", 
+					socket_count, s->sock, s->type, is_readable);
+			}
+			vita_debug_log("[Phy::poll] Total sockets en lista: %d", socket_count);
+		}
+#endif
 
 		for (typename std::list<PhySocketImpl>::iterator s(_socks.begin()); s != _socks.end();) {
 			switch (s->type) {

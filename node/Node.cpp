@@ -26,6 +26,10 @@
 #include "Topology.hpp"
 #include "Trace.hpp"
 
+#ifdef __PSVITA__
+#include "../../../src/debug.h"
+#endif
+
 #include <stdarg.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -420,8 +424,23 @@ ZT_ResultCode Node::processBackgroundTasks(void* tptr, int64_t now, volatile int
 			const bool oldOnline = _online;
 			_online = (((now - lastReceivedFromUpstream) < ZT_PEER_ACTIVITY_TIMEOUT) || (RR->topology->amUpstream()));
 			if (oldOnline != _online) {
+#ifdef __PSVITA__
+				vita_debug_log("[Node::step] ONLINE STATUS CHANGE: %d -> %d (lastReceivedFromUpstream=%lld ms ago, amUpstream=%d)", 
+					oldOnline, _online, (now - lastReceivedFromUpstream), RR->topology->amUpstream());
+				if (_online) {
+					vita_log_connectivity("ONLINE", "Node conectado a upstream!");
+				} else {
+					vita_log_connectivity("OFFLINE", "Node desconectado de upstream");
+				}
+#endif
 				postEvent(tptr, _online ? ZT_EVENT_ONLINE : ZT_EVENT_OFFLINE);
 			}
+#ifdef __PSVITA__
+			else if ((now % 5000) == 0) {
+				vita_debug_log("[Node::step] ONLINE status STABLE: %d (lastReceivedFromUpstream=%lld ms ago)", 
+					_online, (now - lastReceivedFromUpstream));
+			}
+#endif
 		}
 		catch (...) {
 			return ZT_RESULT_FATAL_ERROR_INTERNAL;
